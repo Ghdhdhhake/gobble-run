@@ -2,13 +2,117 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gobble Run</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4efdf">
+<meta name="description" content="On a warm autumn farm, use corn bait and your trusty net to bring the cheeky turkeys home.">
+<title>Gobble, Don't Run! · Autumn Farm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23e8d9b1'/%3E%3Ctext x='9' y='47' font-size='43'%3E🦃%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./hunt.css">
 </head>
-<body>
+<body class="hunt">
+<svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="i-turkey" viewBox="0 0 48 48"><path fill="#be7845" d="M8 28V15h5V8h7v4h7V6h7v6h6v8h3v13H14z"/><path fill="#8d4e31" d="M12 28V18h6v-5h6v15zm15 0V15h6v13z"/><path fill="#70452e" d="M16 25h20v13H17l-5-6z"/><path fill="#e9d6a3" d="M10 17h8v12h-6v-4H7v-6h3z"/><path fill="#ebae49" d="M5 22h7v4H5zm17 16h4v7h-7v-3h3zm10 0h4v7h-7v-3h3z"/><path fill="#d35f3f" d="M12 25h4v9h-4z"/><path fill="#303d2b" d="M13 19h3v3h-3z"/></symbol>
+<symbol id="i-net" viewBox="0 0 24 24"><path d="m4 21 8-9M9 4c-4 4 0 12 5 10 6-2 8-9 4-11S11 2 9 4Z"/><path d="m9 6 8 6m-6-9 8 6M8 9l8-6m-6 10 10-6" stroke-width="1"/></symbol>
+<symbol id="i-corn" viewBox="0 0 24 24"><path d="M8 16C5 9 9 2 13 3s6 9 0 16M5 11c-1 7 2 10 8 10 0-5-2-8-8-10Zm13 10c5-1 8-5 7-10-3 1-6 4-7 10Z"/><path d="m10 7 6 1m-7 3 7 1m-6 3 5 1" stroke-width="1"/></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><path d="m14 2-8 12h6l-2 8 9-13h-6zM2 6h5M1 10h4M2 18h4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 0v3m6 0 2-2m-8 6v5l3 2"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zm12-1c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+<symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 3C7 1 2 8 5 15s15 4 15-12ZM4 21l11-12m-7 8-1-5m5 1 5-1"/></symbol>
+</defs></svg>
+
+<div id="hunt-app">
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Gobble Farm Home"><span class="brand-icon"><svg><use href="#i-turkey"/></svg></span><span><strong>Gobble Farm<span class="brand-dot">.</span></strong><small>GOBBLE FARM CLUB</small></span></a>
+    <nav aria-label="Game Modes"><span class="nav-active"><span class="green-dot"></span>Farm Roundup</span><a href="?mode=escape">Turkey Escape <span aria-hidden="true">↗</span></a></nav>
+    <div class="header-actions"><button id="btn-help" class="round-btn" aria-label="How to Play" title="How to Play">?</button><button id="btn-sound" class="round-btn" aria-label="Mute Sound" aria-pressed="false" title="Sound · M"><svg class="icon"><use href="#i-sound"/></svg></button></div>
+  </header>
+
+  <section class="intro" aria-label="Game Introduction"><div><p class="eyebrow">A LITTLE FARM. A BIG ADVENTURE.</p><h1>Bring the flock home<span>.</span></h1><p class="intro-copy">Autumn breeze is up, and the turkeys are loose again. Grab your net and round them up.</p></div><div class="season-mark"><svg class="icon"><use href="#i-leaf"/></svg><span>Pumpkin Town · Harvest<small>THE AUTUMN COLLECTION</small></span></div></section>
+
+  <main class="game-frame">
+    <div class="hud" aria-label="Roundup Status">
+      <div class="hud-cell"><svg class="icon hud-icon"><use href="#i-turkey"/></svg><div><small>ROUNDED UP</small><p><strong id="hud-count">0</strong> <span class="hud-of">/ 12</span></p></div><span id="hud-combo" class="combo" hidden></span></div>
+      <div class="hud-cell"><svg class="icon hud-icon"><use href="#i-clock"/></svg><div><small>SUNSET TIMER</small><p><strong id="hud-timer">01:00</strong></p></div></div>
+      <div class="hud-cell"><div><small>HARVEST SCORE</small><p><strong id="hud-score">0000</strong> <span class="hud-of">pts</span></p></div><button id="btn-pause" class="round-btn" aria-label="Pause" title="Pause · P"><svg class="icon"><use href="#i-pause"/></svg></button></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="hunt-canvas" aria-label="Farm Roundup: a top-down farm. Walk with WASD, arrow keys, or a click. Cast your net with Space to catch turkeys, drop corn bait with E, dash with Shift. Catch 12 turkeys before the 60 second sunset."></canvas>
+
+      <div id="overlay-start" class="overlay">
+        <div class="card">
+          <p class="card-eyebrow">✦ THE GREAT TURKEY ROUNDUP ✦</p>
+          <svg class="card-turkey"><use href="#i-turkey"/></svg>
+          <h2>Gobble, Don't Run!</h2>
+          <p class="card-copy">60 seconds to bring 12 cheeky turkeys home.</p>
+          <ul class="card-features">
+            <li><svg class="icon"><use href="#i-net"/></svg>Multi-Catch</li>
+            <li><svg class="icon"><use href="#i-corn"/></svg>Corn Lure</li>
+            <li><svg class="icon"><use href="#i-dash"/></svg>Quick Dash</li>
+          </ul>
+          <button id="btn-start" class="cta">Enter the Farm <span aria-hidden="true">→</span></button>
+          <p class="card-hint">No downloads, instant fun · Press Enter</p>
+        </div>
+      </div>
+
+      <div id="overlay-help" class="overlay" hidden>
+        <div class="card">
+          <p class="card-eyebrow">HOW TO PLAY</p>
+          <h2>Round 'em up</h2>
+          <ul class="help-list">
+            <li><strong>Move</strong> — WASD, arrow keys, or click the field to walk there.</li>
+            <li><strong>Cast Net (Space)</strong> — after a short windup the net lands ahead of you. Every turkey inside is caught at once, and chained catches build a combo multiplier.</li>
+            <li><strong>Corn Bait (E)</strong> — drop a pile to lure nearby turkeys in. Three charges, refilling over time.</li>
+            <li><strong>Quick Dash (Shift)</strong> — a burst of speed, on a few seconds' cooldown.</li>
+            <li><strong>Golden turkeys</strong> — rare and brief, worth triple. Catch 12 before sunset!</li>
+          </ul>
+          <button id="btn-help-close" class="cta">Back to the Farm</button>
+        </div>
+      </div>
+
+      <div id="overlay-pause" class="overlay" hidden>
+        <div class="card">
+          <p class="card-eyebrow">PAUSED</p>
+          <h2>Catching your breath</h2>
+          <p class="card-copy">The turkeys wait. They are good at waiting.</p>
+          <button id="btn-resume" class="cta">Keep Rounding Up</button>
+          <p class="card-hint">Or press P to resume</p>
+        </div>
+      </div>
+
+      <div id="overlay-over" class="overlay" hidden>
+        <div class="card">
+          <p class="card-eyebrow">THE DAY IS DONE</p>
+          <svg class="card-turkey"><use href="#i-turkey"/></svg>
+          <h2 id="over-title">Sunset.</h2>
+          <p class="card-copy" id="over-line"></p>
+          <p class="over-stats" id="over-stats"></p>
+          <button id="btn-again" class="cta">Play Again <span aria-hidden="true">→</span></button>
+          <p class="card-hint">Or press Enter</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="touch-controls" aria-label="Touch Controls">
+      <button id="btn-net" class="touch-btn"><svg class="icon"><use href="#i-net"/></svg>Cast Net</button>
+      <button id="btn-bait" class="touch-btn"><svg class="icon"><use href="#i-corn"/></svg>Corn Bait <span id="bait-pips" class="pips">●●●</span></button>
+      <button id="btn-dash" class="touch-btn"><svg class="icon"><use href="#i-dash"/></svg>Quick Dash <span id="dash-state" class="dash-state ready">READY</span></button>
+    </div>
+
+    <section class="control-cards" aria-label="Controls">
+      <div class="control-card"><p class="keys"><kbd>W</kbd><span><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></p><div><strong>Move Around</strong><small>Arrows / Click Field</small></div></div>
+      <div class="control-card"><svg class="icon card-icon"><use href="#i-net"/></svg><div><strong>Cast Net</strong><small>Catch multiple at once</small></div><kbd class="key-wide">SPACE</kbd></div>
+      <div class="control-card"><svg class="icon card-icon"><use href="#i-corn"/></svg><div><strong>Corn Bait</strong><small>Lure nearby turkeys</small></div><kbd class="key-wide">E</kbd></div>
+      <div class="control-card"><svg class="icon card-icon"><use href="#i-dash"/></svg><div><strong>Quick Dash</strong><small>Burst of speed</small></div><kbd class="key-wide">SHIFT</kbd></div>
+    </section>
+  </main>
+  <p id="hunt-status" role="status" aria-live="polite"></p>
+</div>
+
 <canvas id="game" aria-label="Gobble Run: a turkey auto-runs across a farmyard. Jump ovens and knife-blocks, duck under hanging cleavers, grab corn, and reach 1200 metres before the farmer catches you."></canvas>
 <p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/boot.js"></script>
 </body>
 </html>

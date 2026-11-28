@@ -1,13 +1,19 @@
-// Gobble Run's handover program (Node 22, standard library only). The game itself is this
-// directory's game/ folder: plain static files a desktop browser loads offline (game/index.html
-// and its ES modules, no library, no network request). This program hands it in: it copies game/
-// and screenshots/ from beside this file to /output and writes /output/dossier.json, the summary
-// the judge reads, with the vendored make.fun library.
+// Gobble Farm's handover program (Node 22, standard library only). The games themselves are
+// this directory's game/ folder: plain static files a desktop browser loads offline
+// (game/index.html and its ES modules, no library, no network request). This program hands
+// them in: it copies game/ and screenshots/ from beside this file to /output and writes
+// /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
 //
-// The game: a 2D canvas side-scrolling runner. Dinner the turkey auto-runs right across a
-// farmyard — parallax sky, barn, fences and pumpkins — jumping ovens and knife-blocks, ducking
-// under hanging cleavers and scooping up corn, while the farmer closes in from the left. Three
-// hearts, a catch meter that fills on every stumble, and freedom at 1200 metres.
+// Two games share one farm, picked by game/src/boot.js. The default is Farm Roundup: a
+// top-down roundup on a 60-second sunset — walk the farm, cast a net that catches every
+// turkey inside it at once, drop corn bait to lure the flock, dash to close the distance,
+// and bring 12 turkeys home before dark; chained catches build a combo, and a rare golden
+// turkey pays triple. At ?mode=escape the original Gobble Run remains: a 2D canvas
+// side-scrolling runner where Dinner the turkey auto-runs right across a farmyard —
+// parallax sky, barn, fences and pumpkins — jumping ovens and knife-blocks, ducking under
+// hanging cleavers and scooping up corn, while the farmer closes in from the left. Three
+// hearts, a catch meter that fills on every stumble, and freedom at 1200 metres. Both
+// games are drawn in chunky pixel art from hand-authored sprites.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

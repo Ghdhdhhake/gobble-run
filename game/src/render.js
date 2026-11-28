@@ -1,10 +1,13 @@
-// The renderer: everything is drawn from the world's state and nothing else — no clock, no
-// randomness of its own (decor comes from a hash of the ground segment) — so a staged scene
-// paints the same frame every time. The farmyard scrolls in parallax layers behind a turkey
-// that runs in place: sky, hills and barn drift slowly, the fence and ground move at full
-// speed, and the farmer walks in from the left as the catch meter fills.
-import { CORN, ESCAPE_METERS, FIELD, FONT, HEARTS, PALETTE, TURKEY } from './config.js';
+// The escape renderer, in chunky pixel art: the farmyard is built from hard-edged blocks
+// and hand-authored sprites (sprites.js) stamped with smoothing off, so the whole scene
+// reads like it was drawn on a grid. Like before, everything is a function of the world's
+// state — no clock, no randomness of its own (decor comes from a hash of the ground
+// segment) — so a staged screenshot scene paints the same frame every time. The turkey
+// runs in place while the yard scrolls past in parallax: sky, hills and barn drift slowly,
+// the fence and ground move at full speed, and the farmer walks in from the left.
+import { ESCAPE_METERS, FIELD, FONT, HEARTS, PALETTE, TURKEY } from './config.js';
 import { KIND_BLOCK, KIND_CLEAVER, KIND_OVEN } from './world.js';
+import { SPRITES } from './sprites.js';
 import { hash01 } from './random.js';
 
 export const SCREEN_TITLE = 0;
@@ -37,23 +40,9 @@ export function createRenderer(canvas) {
   window.addEventListener('resize', resize);
   resize();
 
-  /** A rounded-rectangle path (the current path; fill or stroke it yourself). */
-  function rr(x, y, w, h, r) {
-    const rad = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rad);
-    ctx.arcTo(x + w, y + h, x, y + h, rad);
-    ctx.arcTo(x, y + h, x, y, rad);
-    ctx.arcTo(x, y, x + w, y, rad);
-    ctx.closePath();
-  }
-
-  function ellipse(x, y, rx, ry, fill) {
-    ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  function rect(x, y, w, h, fill) {
     ctx.fillStyle = fill;
-    ctx.fill();
+    ctx.fillRect(x, y, w, h);
   }
 
   function text(str, x, y, size, fill, align = 'center', weight = 700) {
@@ -64,29 +53,38 @@ export function createRenderer(canvas) {
     ctx.fillText(str, x, y);
   }
 
+  /** A blocky disc: rows of squares, the pixel-art answer to an ellipse. */
+  function disc(cx, cy, r, fill) {
+    ctx.fillStyle = fill;
+    const step = Math.max(4, Math.round(r / 4));
+    for (let y = -r; y < r; y += step) {
+      const half = Math.sqrt(Math.max(0, r * r - y * y));
+      ctx.fillRect(cx - half, cy + y, half * 2, step);
+    }
+  }
+
   // ---------------------------------------------------------------- the farmyard
 
   function sky(state) {
-    const grad = ctx.createLinearGradient(0, 0, 0, GY);
-    grad.addColorStop(0, PALETTE.skyTop);
-    grad.addColorStop(0.62, PALETTE.skyMid);
-    grad.addColorStop(1, PALETTE.skyLow);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, GY);
-    // The sun, high and unbothered.
-    ellipse(1092, 108, 62, 62, 'rgba(255, 217, 77, 0.25)');
-    ellipse(1092, 108, 44, 44, PALETTE.sun);
-    // Clouds: segments of sky drifting at an eighth of the run's speed.
+    // The gradient, quantised into hard bands.
+    const bands = [PALETTE.skyTop, PALETTE.skyTop, PALETTE.skyMid, PALETTE.skyMid, PALETTE.skyLow, PALETTE.skyLow];
+    const bandH = GY / bands.length;
+    bands.forEach((fill, i) => rect(0, i * bandH, W, bandH + 1, fill));
+    // The sun: three nested squares, high and unbothered.
+    rect(1092 - 62, 108 - 62, 124, 124, 'rgba(255, 217, 77, 0.22)');
+    rect(1092 - 44, 108 - 44, 88, 88, PALETTE.sun);
+    rect(1092 - 30, 108 - 30, 60, 60, '#ffe37a');
+    // Clouds: clusters of white blocks drifting at an eighth of the run's speed.
     const off = state.scrollPx * 0.12;
     const first = Math.floor(off / 430);
     for (let i = first - 1; i < first + 5; i += 1) {
       const cx = i * 430 - off + hash01(i * 7 + 1) * 130;
       const cy = 52 + hash01(i * 13 + 2) * 96;
       const s = 0.72 + hash01(i * 17 + 3) * 0.66;
-      ctx.globalAlpha = 0.85;
-      ellipse(cx, cy, 52 * s, 20 * s, PALETTE.cloud);
-      ellipse(cx - 34 * s, cy + 6 * s, 34 * s, 15 * s, PALETTE.cloud);
-      ellipse(cx + 36 * s, cy + 5 * s, 38 * s, 16 * s, PALETTE.cloud);
+      ctx.globalAlpha = 0.9;
+      rect(cx - 52 * s, cy - 12 * s, 104 * s, 24 * s, PALETTE.cloud);
+      rect(cx - 30 * s, cy - 22 * s, 52 * s, 12 * s, PALETTE.cloud);
+      rect(cx + 8 * s, cy + 10 * s, 40 * s, 10 * s, PALETTE.cloud);
       ctx.globalAlpha = 1;
     }
   }
@@ -94,12 +92,12 @@ export function createRenderer(canvas) {
   function hills(state, factor, base, amp, fill) {
     const off = state.scrollPx * factor;
     ctx.beginPath();
-    ctx.moveTo(-4, GY);
-    for (let x = -4; x <= W + 40; x += 40) {
+    ctx.moveTo(-8, GY);
+    for (let x = -8; x <= W + 32; x += 32) {
       const y = GY - base - Math.sin((x + off) * 0.0042) * amp - Math.sin((x + off) * 0.0013) * amp * 0.7;
-      ctx.lineTo(x, y);
+      ctx.lineTo(x, Math.round(y / 8) * 8);
     }
-    ctx.lineTo(W + 4, GY);
+    ctx.lineTo(W + 8, GY);
     ctx.closePath();
     ctx.fillStyle = fill;
     ctx.fill();
@@ -112,15 +110,15 @@ export function createRenderer(canvas) {
     for (let i = first - 1; i < first + 2; i += 1) {
       const bx = i * period - off + 1620;
       if (bx < -520 || bx > W + 120) continue;
-      // Silo behind the barn.
-      ctx.fillStyle = PALETTE.silo;
-      ctx.fillRect(bx + 316, GY - 268, 62, 268);
-      ctx.beginPath();
-      ctx.arc(bx + 347, GY - 268, 31, Math.PI, 0);
-      ctx.fill();
-      // The barn itself: red walls, a dark roof, a white-crossed door.
-      ctx.fillStyle = PALETTE.barn;
-      ctx.fillRect(bx, GY - 178, 300, 178);
+      // Silo behind the barn: a grey tower with a domed cap of squares.
+      rect(bx + 316, GY - 268, 62, 268, PALETTE.silo);
+      rect(bx + 322, GY - 282, 50, 16, PALETTE.silo);
+      rect(bx + 332, GY - 292, 30, 12, PALETTE.silo);
+      rect(bx + 316, GY - 268, 10, 268, 'rgba(0, 0, 0, 0.10)');
+      // The barn itself: red walls, a dark stepped roof, a white-crossed door.
+      rect(bx, GY - 178, 300, 178, PALETTE.barn);
+      rect(bx + 12, GY - 178, 10, 178, 'rgba(0, 0, 0, 0.10)');
+      rect(bx + 278, GY - 178, 10, 178, 'rgba(0, 0, 0, 0.10)');
       ctx.fillStyle = PALETTE.barnDark;
       ctx.beginPath();
       ctx.moveTo(bx - 18, GY - 178);
@@ -128,24 +126,22 @@ export function createRenderer(canvas) {
       ctx.lineTo(bx + 318, GY - 178);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = PALETTE.barnTrim;
-      ctx.fillRect(bx + 118, GY - 96, 64, 96);
+      rect(bx + 118, GY - 96, 64, 96, PALETTE.barnTrim);
       ctx.strokeStyle = PALETTE.barnDark;
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(bx + 118, GY - 96);
       ctx.lineTo(bx + 182, GY);
       ctx.moveTo(bx + 182, GY - 96);
       ctx.lineTo(bx + 118, GY);
       ctx.stroke();
-      rr(bx + 128, GY - 158, 44, 40, 3);
-      ctx.fillStyle = PALETTE.barnTrim;
-      ctx.fill();
+      rect(bx + 128, GY - 158, 44, 40, PALETTE.barnTrim);
+      rect(bx + 136, GY - 150, 28, 24, '#5d7a94');
       // A windmill in front, its blades turning with the run's own clock.
       const hubX = bx - 128;
       const hubY = GY - 288;
       ctx.strokeStyle = PALETTE.fenceDark;
-      ctx.lineWidth = 7;
+      ctx.lineWidth = 8;
       ctx.beginPath();
       ctx.moveTo(hubX - 26, GY);
       ctx.lineTo(hubX, hubY);
@@ -157,59 +153,40 @@ export function createRenderer(canvas) {
       ctx.fillStyle = PALETTE.steel;
       for (let b = 0; b < 4; b += 1) {
         ctx.rotate(Math.PI / 2);
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(10, -14);
-        ctx.lineTo(4, -58);
-        ctx.lineTo(-6, -58);
-        ctx.lineTo(-8, -12);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(-6, -58, 12, 46);
       }
       ctx.restore();
-      ellipse(hubX, hubY, 8, 8, PALETTE.steelDark);
+      disc(hubX, hubY, 9, PALETTE.steelDark);
     }
   }
 
   function ground(state) {
-    ctx.fillStyle = PALETTE.dirt;
-    ctx.fillRect(0, GY, W, H - GY);
-    ctx.fillStyle = PALETTE.grass;
-    ctx.fillRect(0, GY, W, 15);
-    ctx.fillStyle = PALETTE.grassDark;
-    ctx.fillRect(0, GY + 15, W, 4);
+    rect(0, GY, W, H - GY, PALETTE.dirt);
+    rect(0, GY, W, 16, PALETTE.grass);
+    rect(0, GY + 16, W, 5, PALETTE.grassDark);
     // Dirt speckles and grass tufts, hashed by ground segment so they scroll truly.
     const seg = 53;
     const first = Math.floor(state.scrollPx / seg);
     for (let i = first; i < first + Math.ceil(W / seg) + 1; i += 1) {
       const sx = i * seg - state.scrollPx + hash01(i * 3 + 1) * 30;
-      ellipse(sx, GY + 34 + hash01(i * 5 + 2) * 44, 5, 2.6, PALETTE.dirtDark);
+      rect(sx, GY + 34 + hash01(i * 5 + 2) * 44, 11, 5, PALETTE.dirtDark);
       if (hash01(i * 7 + 3) < 0.55) {
         const tx = i * seg - state.scrollPx + 12;
-        ctx.strokeStyle = PALETTE.grassDark;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(tx, GY + 2);
-        ctx.lineTo(tx - 4, GY - 8);
-        ctx.moveTo(tx + 4, GY + 2);
-        ctx.lineTo(tx + 5, GY - 9);
-        ctx.stroke();
+        rect(tx, GY - 8, 4, 10, PALETTE.grassDark);
+        rect(tx + 7, GY - 10, 4, 12, PALETTE.grassDark);
       }
     }
   }
 
   function fence(state) {
-    ctx.fillStyle = PALETTE.fence;
-    ctx.fillRect(0, GY - 66, W, 7);
-    ctx.fillRect(0, GY - 36, W, 7);
+    rect(0, GY - 66, W, 8, PALETTE.fence);
+    rect(0, GY - 36, W, 8, PALETTE.fence);
     const step = 90;
     const first = Math.floor(state.scrollPx / step);
     for (let i = first; i < first + Math.ceil(W / step) + 1; i += 1) {
       const sx = i * step - state.scrollPx;
-      ctx.fillStyle = PALETTE.fence;
-      ctx.fillRect(sx, GY - 80, 11, 80);
-      ctx.fillStyle = PALETTE.fenceDark;
-      ctx.fillRect(sx + 8, GY - 80, 3, 80);
+      rect(sx, GY - 80, 12, 80, PALETTE.fence);
+      rect(sx + 9, GY - 80, 3, 80, PALETTE.fenceDark);
     }
   }
 
@@ -220,15 +197,11 @@ export function createRenderer(canvas) {
       if (i <= 0 || i * 100 > ESCAPE_METERS) continue;
       const sx = i * period - state.scrollPx;
       if (sx < -90 || sx > W + 90) continue;
-      ctx.fillStyle = PALETTE.fenceDark;
-      ctx.fillRect(sx - 4, GY - 66, 8, 66);
-      rr(sx - 40, GY - 108, 80, 44, 5);
-      ctx.fillStyle = PALETTE.wood;
-      ctx.fill();
-      ctx.strokeStyle = PALETTE.woodDark;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      text(`${i * 100} m`, sx, GY - 86, 21, PALETTE.text);
+      rect(sx - 4, GY - 66, 9, 66, PALETTE.fenceDark);
+      rect(sx - 42, GY - 110, 84, 48, PALETTE.wood);
+      rect(sx - 42, GY - 110, 84, 6, PALETTE.woodDark);
+      rect(sx - 42, GY - 68, 84, 6, PALETTE.woodDark);
+      text(`${i * 100} m`, sx, GY - 88, 21, PALETTE.text);
     }
   }
 
@@ -242,28 +215,11 @@ export function createRenderer(canvas) {
         // A pumpkin patch: two or three pumpkins resting by the fence.
         const n = 2 + Math.floor(hash01(i * 19 + 4) * 2);
         for (let p = 0; p < n; p += 1) {
-          const px = sx + p * 36;
-          const py = GY + 8 - (p % 2) * 5;
-          ellipse(px, py, 21, 15, PALETTE.pumpkin);
-          ctx.strokeStyle = PALETTE.pumpkinDark;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(px, py, 10, 14, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = PALETTE.grassDark;
-          ctx.fillRect(px - 2.5, py - 19, 5, 7);
+          ctx.drawImage(SPRITES.pumpkin, sx + p * 38 - 4, GY - 14 - (p % 2) * 5, 40, 32);
         }
       } else if (kind < 0.62) {
         // A hay bale, banded and round.
-        ellipse(sx + 22, GY + 4, 25, 25, PALETTE.hay);
-        ctx.strokeStyle = PALETTE.cornDark;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.arc(sx + 22, GY + 4, 15, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(sx + 22, GY + 4, 7, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.drawImage(SPRITES.hay, sx - 4, GY - 30, 56, 42);
       }
     }
   }
@@ -273,137 +229,58 @@ export function createRenderer(canvas) {
   function drawCorn(state, corn) {
     const x = corn.x - state.scrollPx;
     const y = GY - corn.y + Math.sin(state.time * 3 + corn.phase) * 4;
-    ctx.globalAlpha = 0.28;
-    ellipse(x, y, 24, 24, PALETTE.corn);
+    ctx.globalAlpha = 0.25;
+    disc(x, y, 24, PALETTE.corn);
     ctx.globalAlpha = 1;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-0.42);
-    rr(-10, -18, 20, 36, 9);
-    ctx.fillStyle = PALETTE.corn;
-    ctx.fill();
-    ctx.fillStyle = PALETTE.cornDark;
-    for (let row = 0; row < 4; row += 1) {
-      for (let col = 0; col < 3; col += 1) {
-        ctx.beginPath();
-        ctx.arc(-6 + col * 6, -12 + row * 8, 1.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    ctx.drawImage(SPRITES.corn, -13, -24, 26, 48);
     ctx.restore();
-    // Husk leaves at the base.
-    ctx.strokeStyle = PALETTE.husk;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x - 3, y + 14);
-    ctx.quadraticCurveTo(x - 14, y + 8, x - 15, y - 4);
-    ctx.moveTo(x + 3, y + 14);
-    ctx.quadraticCurveTo(x + 14, y + 8, x + 15, y - 4);
-    ctx.stroke();
   }
 
   function drawOven(state, ob) {
     const x = ob.x - state.scrollPx;
-    // Chimney smoke, rising on the run's clock.
+    // Chimney smoke: grey squares rising and thinning on the run's clock.
     for (let k = 0; k < 3; k += 1) {
       const rise = (state.time * 24 + k * 27 + ob.x * 0.7) % 82;
-      ctx.globalAlpha = 0.35 * (1 - rise / 82);
-      ellipse(x + 50 + Math.sin(state.time * 2 + k * 2 + ob.x) * 4, GY - 128 - rise, 7 + rise * 0.12, 6 + rise * 0.1, '#e8e4da');
+      ctx.globalAlpha = 0.32 * (1 - rise / 82);
+      const s = 9 + rise * 0.14;
+      rect(x + 50 + Math.sin(state.time * 2 + k * 2 + ob.x) * 4 - s / 2, GY - 128 - rise - s / 2, s, s, '#e8e4da');
     }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = PALETTE.ovenDark;
-    ctx.fillRect(x + 6, GY - 6, 10, 6);
-    ctx.fillRect(x + 48, GY - 6, 10, 6);
-    ctx.fillRect(x + 44, GY - 120, 12, 30);
-    rr(x, GY - 92, 64, 92, 7);
-    ctx.fillStyle = PALETTE.ovenBody;
-    ctx.fill();
-    rr(x + 9, GY - 66, 46, 52, 5);
-    ctx.fillStyle = PALETTE.ovenDark;
-    ctx.fill();
-    const flicker = 0.72 + 0.28 * Math.sin(state.time * 13 + ob.x * 0.31);
-    ctx.globalAlpha = flicker;
-    rr(x + 16, GY - 58, 32, 30, 4);
-    ctx.fillStyle = PALETTE.fire;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ellipse(x + 32, GY - 80, 3.4, 3.4, PALETTE.steel);
-    text('HOT', x + 32, GY - 20, 12, PALETTE.steel);
+    ctx.drawImage(SPRITES.oven, x, GY - 94, 64, 94);
+    // The fire inside, flickering between two frames.
+    const flame = Math.floor(state.time * 9 + ob.x) % 2 === 0 ? SPRITES.flameA : SPRITES.flameB;
+    ctx.drawImage(flame, x + 20, GY - 62, 24, 18);
+    text('HOT', x + 32, GY - 18, 12, PALETTE.steel);
   }
 
   function drawBlock(state, ob) {
     const x = ob.x - state.scrollPx;
     // Knives standing in the block, handles up, blades catching the light.
     for (let k = 0; k < 3; k += 1) {
-      const kx = x + 11 + k * 17;
-      const tilt = (k - 1) * 0.13;
       ctx.save();
-      ctx.translate(kx, GY - 50);
-      ctx.rotate(tilt);
-      ctx.fillStyle = PALETTE.steel;
-      ctx.beginPath();
-      ctx.moveTo(-3.4, 0);
-      ctx.lineTo(3.4, 0);
-      ctx.lineTo(1.2, -17);
-      ctx.lineTo(-2.2, -17);
-      ctx.closePath();
-      ctx.fill();
-      rr(-4, -36, 8, 20, 3.4);
-      ctx.fillStyle = PALETTE.woodDark;
-      ctx.fill();
+      ctx.translate(x + 13 + k * 17, GY - 50);
+      ctx.rotate((k - 1) * 0.13);
+      ctx.drawImage(SPRITES.knife, -6, -38, 12, 38);
       ctx.restore();
     }
-    rr(x, GY - 52, 58, 52, 6);
-    ctx.fillStyle = PALETTE.wood;
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.woodDark;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 7, GY - 30);
-    ctx.lineTo(x + 51, GY - 34);
-    ctx.moveTo(x + 7, GY - 14);
-    ctx.lineTo(x + 51, GY - 10);
-    ctx.stroke();
+    ctx.drawImage(SPRITES.block, x, GY - 52, 58, 52);
   }
 
   function drawCleaver(state, ob) {
     const x = ob.x - state.scrollPx;
     // A gallows frame the blade hangs from, swaying a little as the world goes by.
-    ctx.fillStyle = PALETTE.woodDark;
-    ctx.fillRect(x + ob.w + 8, GY - 216, 10, 216);
-    ctx.fillRect(x - 22, GY - 222, ob.w + 40, 10);
+    rect(x + ob.w + 8, GY - 216, 11, 216, PALETTE.woodDark);
+    rect(x - 22, GY - 222, ob.w + 40, 11, PALETTE.woodDark);
     const pivotX = x + 16;
     const pivotY = GY - 212;
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.rotate(Math.sin(state.time * 2.2 + ob.x * 0.013) * 0.07);
-    ctx.strokeStyle = PALETTE.woodDark;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, 66);
-    ctx.stroke();
-    // The cleaver: a broad steel blade with a dark edge and a short handle on top.
-    rr(-6, 60, 12, 14, 4);
-    ctx.fillStyle = PALETTE.woodDark;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-4, 72);
-    ctx.lineTo(38, 72);
-    ctx.quadraticCurveTo(50, 72, 48, 96);
-    ctx.lineTo(44, 138);
-    ctx.quadraticCurveTo(43, 146, 34, 146);
-    ctx.lineTo(-4, 146);
-    ctx.closePath();
-    ctx.fillStyle = PALETTE.steel;
-    ctx.fill();
-    ctx.strokeStyle = PALETTE.steelDark;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(44, 100);
-    ctx.quadraticCurveTo(46, 122, 43, 142);
-    ctx.stroke();
-    ellipse(4, 82, 3.4, 3.4, PALETTE.steelDark);
+    rect(-2, 0, 4, 66, PALETTE.woodDark);
+    ctx.drawImage(SPRITES.cleaver, -8, 58, 56, 84);
     ctx.restore();
   }
 
@@ -412,56 +289,8 @@ export function createRenderer(canvas) {
   function drawFarmer(state) {
     const cx = state.farmer.x;
     if (cx < -130) return;
-    const phase = state.farmer.runPhase;
-    const swing = Math.sin(phase) * 17;
-    // Legs and boots, mid-stride.
-    ctx.strokeStyle = PALETTE.farmerDenim;
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx - 2, GY - 56);
-    ctx.lineTo(cx - 8 + swing, GY - 4 - Math.max(0, swing) * 0.35);
-    ctx.moveTo(cx - 2, GY - 56);
-    ctx.lineTo(cx - 8 - swing, GY - 4 - Math.max(0, -swing) * 0.35);
-    ctx.stroke();
-    ctx.fillStyle = '#3a2a1a';
-    ctx.fillRect(cx - 16 + swing, GY - 8 - Math.max(0, swing) * 0.35, 17, 7);
-    ctx.fillRect(cx - 16 - swing, GY - 8 - Math.max(0, -swing) * 0.35, 17, 7);
-    // Overalls over a red shirt.
-    rr(cx - 25, GY - 106, 50, 56, 8);
-    ctx.fillStyle = PALETTE.farmerDenim;
-    ctx.fill();
-    rr(cx - 25, GY - 122, 50, 24, 8);
-    ctx.fillStyle = PALETTE.farmerShirt;
-    ctx.fill();
-    ctx.fillStyle = '#ffd94d';
-    ellipse(cx - 10, GY - 88, 3.4, 3.4, '#ffd94d');
-    ellipse(cx + 12, GY - 88, 3.4, 3.4, '#ffd94d');
-    // Arms reaching for dinner.
-    const reach = Math.sin(phase * 0.5) * 5;
-    ctx.strokeStyle = PALETTE.farmerShirt;
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.moveTo(cx + 12, GY - 112);
-    ctx.lineTo(cx + 42 + reach, GY - 92 + Math.sin(phase) * 5);
-    ctx.moveTo(cx + 8, GY - 106);
-    ctx.lineTo(cx + 38 + reach, GY - 74 - Math.sin(phase) * 5);
-    ctx.stroke();
-    ellipse(cx + 45 + reach, GY - 92 + Math.sin(phase) * 5, 7, 7, PALETTE.farmerSkin);
-    ellipse(cx + 41 + reach, GY - 74 - Math.sin(phase) * 5, 7, 7, PALETTE.farmerSkin);
-    // Head and straw hat, set on catching up.
-    ellipse(cx + 4, GY - 136, 15.5, 15.5, PALETTE.farmerSkin);
-    ellipse(cx + 4, GY - 147, 27, 6.5, PALETTE.farmerHat);
-    ctx.beginPath();
-    ctx.arc(cx + 4, GY - 148, 13, Math.PI, 0);
-    ctx.fillStyle = PALETTE.farmerHat;
-    ctx.fill();
-    ellipse(cx + 9, GY - 137, 2.2, 2.8, '#2a1c10');
-    ctx.strokeStyle = '#2a1c10';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx + 10, GY - 126, 5, Math.PI * 1.15, Math.PI * 1.7);
-    ctx.stroke();
+    const frame = Math.floor(state.farmer.runPhase / Math.PI) % 2 === 0 ? SPRITES.farmerRunA : SPRITES.farmerRunB;
+    ctx.drawImage(frame, cx - 50, GY - 124, 100, 124);
   }
 
   function drawTurkey(state) {
@@ -471,132 +300,24 @@ export function createRenderer(canvas) {
     const bx = TURKEY.x;
     // A turkey that was just hit blinks out of harm's way.
     if (t.invuln > 0 && Math.floor(state.time * 14) % 2 === 0) ctx.globalAlpha = 0.35;
-
-    // The tail fan, behind everything, spread wider in the air.
-    const fanX = bx + 8;
-    const fanY = base - (ducking ? 24 : 42);
-    const spread = t.grounded ? 0 : Math.sin(t.wingPhase) * 5;
-    for (let i = 0; i < 5; i += 1) {
-      const ang = ((-102 - (i - 2) * 16 + (i - 2) * spread * 0.4) * Math.PI) / 180;
-      const len = (t.grounded ? 46 : 56) - Math.abs(i - 2) * 4;
-      const fx = fanX + Math.cos(ang) * len;
-      const fy = fanY + Math.sin(ang) * len;
-      ctx.strokeStyle = PALETTE.tail[i];
-      ctx.lineWidth = 11;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(fanX, fanY);
-      ctx.lineTo(fx, fy);
-      ctx.stroke();
-      ellipse(fx, fy, 5.4, 5.4, PALETTE.tail[(i + 2) % PALETTE.tail.length]);
-    }
-
-    // Legs: a two-beat run on the ground, trailing in the air, tucked in a slide.
-    ctx.strokeStyle = PALETTE.leg;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
     if (!t.grounded) {
-      ctx.moveTo(bx + 30, base - 20);
-      ctx.lineTo(bx + 14, base - 5);
-      ctx.moveTo(bx + 38, base - 20);
-      ctx.lineTo(bx + 24, base - 1);
+      ctx.drawImage(SPRITES.turkeyAir, bx - 12, base - 66, 100, 56);
     } else if (ducking) {
-      ctx.moveTo(bx + 34, base - 10);
-      ctx.lineTo(bx + 30, base - 1);
-      ctx.moveTo(bx + 48, base - 10);
-      ctx.lineTo(bx + 50, base - 1);
+      ctx.drawImage(SPRITES.turkeyDuck, bx - 10, base - 52, 104, 52);
     } else {
-      for (let leg = 0; leg < 2; leg += 1) {
-        const ph = t.runPhase + leg * Math.PI;
-        const fx = bx + 34 + Math.cos(ph) * 15;
-        const fy = base - Math.max(0, Math.sin(ph)) * 11;
-        ctx.moveTo(bx + 34, base - 24);
-        ctx.lineTo(fx, fy);
-        ctx.lineTo(fx + 6, fy);
-      }
+      const frame = Math.floor(t.runPhase / Math.PI) % 2 === 0 ? SPRITES.turkeyRunA : SPRITES.turkeyRunB;
+      ctx.drawImage(frame, bx - 10, base - 82, 92, 82);
     }
-    ctx.stroke();
-
-    // Body: low and long in a slide, round and proud at a run.
-    const bodyX = ducking ? bx + 42 : bx + 34;
-    const bodyY = ducking ? base - 23 : base - 42;
-    const bodyRX = ducking ? 43 : 34;
-    const bodyRY = ducking ? 17 : 26;
-    ctx.save();
-    ctx.translate(bodyX, bodyY);
-    ctx.rotate(ducking ? 0.04 : -0.07);
-    ellipse(0, 0, bodyRX, bodyRY, PALETTE.turkeyBody);
-    ellipse(-6, 5, bodyRX * 0.66, bodyRY * 0.6, PALETTE.turkeyDark);
-    ctx.restore();
-
-    // The wing: tucked and jogging on the ground, flapping for all it is worth in the air.
-    const flap = t.grounded ? Math.sin(t.runPhase) * 0.14 : Math.sin(t.wingPhase) * 0.8 - 0.25;
-    ctx.save();
-    ctx.translate(bodyX - 4, bodyY - 2);
-    ctx.rotate(flap);
-    ellipse(0, 3, 21, 12, PALETTE.wing);
-    ctx.strokeStyle = PALETTE.turkeyDark;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-14, 6);
-    ctx.lineTo(12, 9);
-    ctx.moveTo(-12, 0);
-    ctx.lineTo(14, 3);
-    ctx.stroke();
-    ctx.restore();
-
-    // Neck and head: stretched low in a slide, up and looking ahead otherwise.
-    const headX = ducking ? bx + 82 : bx + 66;
-    const headY = ducking ? base - 34 : base - 74;
-    ctx.strokeStyle = PALETTE.turkeyDark;
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.moveTo(bodyX + bodyRX * 0.62, bodyY + 2);
-    ctx.quadraticCurveTo((bodyX + headX) / 2 + 6, (bodyY + headY) / 2, headX - 6, headY + 6);
-    ctx.stroke();
-    ellipse(headX, headY, 13.5, 13.5, PALETTE.head);
-    // Snood and wattle, the full Thanksgiving regalia.
-    ctx.strokeStyle = PALETTE.wattle;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(headX + 8, headY - 9);
-    ctx.quadraticCurveTo(headX + 15, headY - 2, headX + 12, headY + 5);
-    ctx.stroke();
-    ellipse(headX + 10, headY + 11, 5.4, 8, PALETTE.wattle);
-    // Beak and a wide, determined eye.
-    ctx.fillStyle = PALETTE.beak;
-    ctx.beginPath();
-    ctx.moveTo(headX + 10, headY - 3);
-    ctx.lineTo(headX + 24, headY + 1);
-    ctx.lineTo(headX + 10, headY + 5);
-    ctx.closePath();
-    ctx.fill();
-    ellipse(headX + 4, headY - 3, 2.6, 2.6, '#241a10');
     ctx.globalAlpha = 1;
   }
 
   // ---------------------------------------------------------------- the HUD
 
   function chip(x, y, w, h) {
-    rr(x, y, w, h, 12);
-    ctx.fillStyle = 'rgba(24, 17, 10, 0.66)';
-    ctx.fill();
-  }
-
-  function heart(x, y, s, filled) {
-    ctx.beginPath();
-    ctx.moveTo(x, y + s * 0.92);
-    ctx.bezierCurveTo(x - s * 1.25, y + s * 0.1, x - s * 0.62, y - s * 0.95, x, y - s * 0.28);
-    ctx.bezierCurveTo(x + s * 0.62, y - s * 0.95, x + s * 1.25, y + s * 0.1, x, y + s * 0.92);
-    ctx.closePath();
-    if (filled) {
-      ctx.fillStyle = PALETTE.heart;
-      ctx.fill();
-    } else {
-      ctx.strokeStyle = 'rgba(253, 246, 227, 0.5)';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-    }
+    rect(x, y, w, h, 'rgba(24, 17, 10, 0.68)');
+    ctx.strokeStyle = 'rgba(240, 195, 92, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
   }
 
   function hud(state, best, muted) {
@@ -611,31 +332,27 @@ export function createRenderer(canvas) {
     chip(W / 2 - 190, 16, 380, 74);
     text(`${Math.floor(state.distanceM)} m`, W / 2, 44, 30, PALETTE.text, 'center', 800);
     text(`of ${ESCAPE_METERS} m`, W / 2, 74, 14, PALETTE.muted, 'center', 700);
-    rr(W / 2 - 150, 82, 300, 7, 3.5);
-    ctx.fillStyle = 'rgba(253,246,227,0.22)';
-    ctx.fill();
-    rr(W / 2 - 150, 82, 300 * Math.min(1, state.distanceM / ESCAPE_METERS), 7, 3.5);
-    ctx.fillStyle = PALETTE.grass;
-    ctx.fill();
+    rect(W / 2 - 150, 82, 300, 7, 'rgba(253,246,227,0.22)');
+    rect(W / 2 - 150, 82, 300 * Math.min(1, state.distanceM / ESCAPE_METERS), 7, PALETTE.grass);
 
     // Hearts, top right.
     chip(W - 178, 16, 160, 74);
-    for (let i = 0; i < HEARTS; i += 1) heart(W - 52 - i * 44, 56, 17, i < state.hearts);
+    for (let i = 0; i < HEARTS; i += 1) {
+      const sprite = i < state.hearts ? SPRITES.heart : SPRITES.heartEmpty;
+      ctx.drawImage(sprite, W - 66 - i * 44, 42, 28, 24);
+    }
 
     // The catch meter, bottom left: how close dinner is to being dinner.
     chip(18, H - 64, 356, 48);
     text('FARMER', 34, H - 40, 15, PALETTE.muted, 'left', 800);
-    rr(128, H - 48, 228, 16, 8);
-    ctx.fillStyle = PALETTE.meterBack;
-    ctx.fill();
+    rect(128, H - 48, 228, 16, PALETTE.meterBack);
     if (state.meter > 0.005) {
       const grad = ctx.createLinearGradient(128, 0, 356, 0);
       grad.addColorStop(0, '#e8c85a');
       grad.addColorStop(0.7, '#e07b24');
       grad.addColorStop(1, '#d8402e');
-      rr(128, H - 48, 228 * state.meter, 16, 8);
       ctx.fillStyle = grad;
-      ctx.fill();
+      ctx.fillRect(128, H - 48, 228 * state.meter, 16);
     }
     if (state.meter > 0.72 && Math.floor(state.time * 5) % 2 === 0) {
       text('HE IS RIGHT BEHIND YOU', 374, H - 40, 16, '#ff7a5c', 'left', 800);
@@ -660,12 +377,15 @@ export function createRenderer(canvas) {
   }
 
   function panel(w, h) {
-    rr(W / 2 - w / 2, H / 2 - h / 2, w, h, 22);
-    ctx.fillStyle = 'rgba(30, 21, 12, 0.93)';
-    ctx.fill();
+    const x = W / 2 - w / 2;
+    const y = H / 2 - h / 2;
+    rect(x, y, w, h, 'rgba(30, 21, 12, 0.93)');
     ctx.strokeStyle = PALETTE.panelEdge;
     ctx.lineWidth = 3;
-    ctx.stroke();
+    ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(240, 195, 92, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 7, y + 7, w - 14, h - 14);
   }
 
   function prompt(state, str, y) {
@@ -678,10 +398,10 @@ export function createRenderer(canvas) {
     dim(0.34);
     ctx.save();
     ctx.shadowColor = 'rgba(20, 10, 0, 0.55)';
-    ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 6;
     text('GOBBLE RUN', W / 2, 158, 96, PALETTE.text, 'center', 800);
     ctx.restore();
+    ctx.drawImage(SPRITES.turkeyRunA, 1004, 84, 148, 132);
     text('Thanksgiving is coming. The farmer is coming. RUN.', W / 2, 232, 27, PALETTE.panelEdge, 'center', 700);
     text('Dinner the turkey has other plans: 1200 metres of farmyard', W / 2, 292, 22, PALETTE.text, 'center', 600);
     text('stand between him and freedom — and the oven is already warm.', W / 2, 322, 22, PALETTE.text, 'center', 600);
@@ -736,6 +456,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.backdrop;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+    ctx.imageSmoothingEnabled = false;
 
     sky(state);
     hills(state, 0.25, 128, 30, PALETTE.hillsFar);

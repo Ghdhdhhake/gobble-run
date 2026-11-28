@@ -1,1 +1,1 @@
-[{"name":"1-title.jpg","query":"?shot=start&seed=1"},{"name":"2-play.jpg","query":"?shot=play&seed=1"},{"name":"3-end.jpg","query":"?shot=end&seed=1"}]
+[{"name":"1-title.jpg","query":"?mode=escape&shot=start&seed=1"},{"name":"2-play.jpg","query":"?mode=escape&shot=play&seed=1"},{"name":"3-end.jpg","query":"?mode=escape&shot=end&seed=1"},{"name":"4-farm.jpg","press":"Enter","query":"","waitMs":4500}]

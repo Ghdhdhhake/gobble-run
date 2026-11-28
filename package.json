@@ -1,1 +1,1 @@
-{"type":"module"}
+{"scripts":{"build":"node main.ts","start":"node serve.ts","test":"node --test"},"type":"module"}

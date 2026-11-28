@@ -57,6 +57,24 @@ export const CORN = { radius: 13, points: 15, spacing: 46 };
 /** How many obstacles and cobs can exist at once; the pools are allocated once, at boot. */
 export const POOL = { obstacles: 24, pickups: 40 };
 
+/**
+ * Farm Roundup, the top-down hunt: one minute of sunset, a dozen turkeys to bring home.
+ * The farm fills the same 1280x720 field; bounds are the fence line the farmer and the
+ * turkeys are kept inside, and every distance is a plain pixel of that field.
+ */
+export const HUNT = {
+  duration: 60,
+  goal: 12,
+  bounds: { x: 56, y: 56, w: 1168, h: 608 },
+  farmer: { radius: 19, speed: 238, startX: 640, startY: 452 },
+  dash: { mult: 2.05, time: 0.3, cooldown: 3.2 },
+  net: { windup: 0.35, cooldown: 0.5, reach: 76, radius: 58, showTime: 0.28 },
+  combo: { window: 4, max: 5, base: 100 },
+  bait: { charges: 3, refill: 7, time: 5.5, lureRadius: 300 },
+  turkey: { field: 8, radius: 15, wanderSpeed: 52, fleeSpeed: 150, baitSpeed: 98, fleeRadius: 138 },
+  golden: { firstAt: 14, every: 19, duration: 7, mult: 3 },
+};
+
 export const PALETTE = {
   backdrop: '#191410',
   skyTop: '#79b5e0',

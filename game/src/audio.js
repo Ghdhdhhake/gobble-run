@@ -40,7 +40,8 @@ export function createAudio() {
     osc.stop(t0 + dur + 0.05);
   }
 
-  /** A named effect: 'jump', 'pickup', 'hit', 'win', 'lose' or 'click'. */
+  /** A named effect: the escape's 'jump', 'pickup', 'hit', 'win', 'lose' and 'click',
+   *  and the roundup's 'net', 'catch', 'golden', 'bait' and 'dash'. */
   function play(name) {
     if (muted) return;
     switch (name) {
@@ -67,6 +68,28 @@ export function createAudio() {
         break;
       case 'click':
         tone({ freq: 660, dur: 0.05, type: 'square', vol: 0.04 });
+        break;
+      case 'net':
+        // A thrown net: a quick downward whoosh of breath.
+        tone({ freq: 900, end: 240, dur: 0.22, type: 'sawtooth', vol: 0.045 });
+        tone({ freq: 1400, end: 500, dur: 0.18, type: 'sine', vol: 0.05, delay: 0.03 });
+        break;
+      case 'catch':
+        tone({ freq: 740, dur: 0.08, type: 'triangle', vol: 0.1 });
+        tone({ freq: 988, dur: 0.1, type: 'triangle', vol: 0.1, delay: 0.07 });
+        tone({ freq: 1318, dur: 0.14, type: 'triangle', vol: 0.09, delay: 0.14 });
+        break;
+      case 'golden':
+        [1568, 1975, 2349, 3136].forEach((freq, i) =>
+          tone({ freq, dur: 0.12, type: 'sine', vol: 0.08, delay: i * 0.06 }),
+        );
+        break;
+      case 'bait':
+        tone({ freq: 320, end: 150, dur: 0.14, type: 'sine', vol: 0.1 });
+        tone({ freq: 520, dur: 0.06, type: 'square', vol: 0.04, delay: 0.1 });
+        break;
+      case 'dash':
+        tone({ freq: 300, end: 980, dur: 0.16, type: 'sawtooth', vol: 0.04 });
         break;
       default:
         break;
